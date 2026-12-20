@@ -123,127 +123,203 @@ footer{text-align:center;color:#53788d;padding:20px;font-size:11px}
 <footer>JARVIS AI • PERSONAL ASSISTANT • VERSION 1.0</footer>
 
 <script>
-const $=id=>document.getElementById(id);
-let recognition=null;
-let listening=false;
 
-function updateClock(){
- const now=new Date();
- $('clock').textContent=now.toLocaleTimeString('en-IN');
- $('date').textContent=now.toLocaleDateString('hi-IN',{
-  weekday:'long',day:'numeric',month:'long',year:'numeric'
- });
+const $ = id => document.getElementById(id);
+
+const API_URL = "https://jarvis-ai-brain.nm4735475.workers.dev";
+
+let recognition = null;
+let listening = false;
+let history = [];
+
+function updateClock() {
+  const now = new Date();
+  $("clock").textContent = now.toLocaleTimeString("en-IN");
+  $("date").textContent = now.toLocaleDateString("hi-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric"
+  });
 }
-setInterval(updateClock,1000);
+setInterval(updateClock, 1000);
 updateClock();
 
-function addMessage(text,type){
- const div=document.createElement('div');
- div.className='msg '+type;
- div.textContent=text;
- $('chat').appendChild(div);
- $('chat').scrollTop=$('chat').scrollHeight;
+function addMessage(text, type) {
+  const div = document.createElement("div");
+  div.className = "msg " + type;
+  div.textContent = text;
+  $("chat").appendChild(div);
+  $("chat").scrollTop = $("chat").scrollHeight;
 }
 
-function speak(text){
- if(!('speechSynthesis' in window)){
-  addMessage('आपके ब्राउज़र में Voice Output उपलब्ध नहीं है।','bot');
-  return;
- }
- speechSynthesis.cancel();
- const utter=new SpeechSynthesisUtterance(text);
- utter.lang=$('language').value;
- utter.rate=Number($('speed').value);
- speechSynthesis.speak(utter);
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+
+  speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = $("language").value;
+  utter.rate = Number($("speed").value);
+  speechSynthesis.speak(utter);
 }
 
-function stopVoice(){
- if('speechSynthesis' in window)speechSynthesis.cancel();
- if(recognition)recognition.stop();
- listening=false;
- $('mic').classList.remove('listening');
- $('status').textContent='● SYSTEM ONLINE';
+function stopVoice() {
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  if (recognition) recognition.stop();
+
+  listening = false;
+  $("mic").classList.remove("listening");
+  $("status").textContent = "● SYSTEM ONLINE";
 }
 
-function listen(){
- const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SpeechRecognition){
-  addMessage('Voice recognition इस ब्राउज़र में उपलब्ध नहीं है। Chrome में कोशिश करें।','bot');
-  return;
- }
- if(listening){stopVoice();return;}
- recognition=new SpeechRecognition();
- recognition.lang=$('language').value;
- recognition.continuous=false;
- recognition.interimResults=false;
- recognition.onstart=()=>{
-  listening=true;
-  $('mic').classList.add('listening');
-  $('status').textContent='● LISTENING...';
- };
- recognition.onresult=e=>{
-  const text=e.results[0][0].transcript;
-  $('message').value=text;
-  send();
- };
- recognition.onerror=()=>{
-  $('status').textContent='● VOICE ERROR';
- };
- recognition.onend=()=>{
-  listening=false;
-  $('mic').classList.remove('listening');
-  $('status').textContent='● SYSTEM ONLINE';
- };
- try{recognition.start()}catch(e){}
+function listen() {
+  const SR = window.SpeechRecognition ||
+             window.webkitSpeechRecognition;
+
+  if (!SR) {
+    addMessage("Voice recognition उपलब्ध नहीं है।", "bot");
+    return;
+  }
+
+  if (listening) {
+    stopVoice();
+    return;
+  }
+
+  recognition = new SR();
+  recognition.lang = $("language").value;
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onstart = () => {
+    listening = true;
+    $("mic").classList.add("listening");
+    $("status").textContent = "● LISTENING...";
+  };
+
+  recognition.onresult = event => {
+    $("message").value = event.results[0][0].transcript;
+    send();
+  };
+
+  recognition.onerror = () => {
+    $("status").textContent = "● VOICE ERROR";
+  };
+
+  recognition.onend = () => {
+    listening = false;
+    $("mic").classList.remove("listening");
+    $("status").textContent = "● SYSTEM ONLINE";
+  };
+
+  try {
+    recognition.start();
+  } catch (error) {
+    console.log(error);
+  }
 }
 
-function command(raw){
- const q=raw.toLowerCase().trim();
- addMessage(raw,'user');
- let answer='मुझे यह Command समझ नहीं आया। आप समय, तारीख या ऐप खोलने के लिए कह सकते हैं।';
+function localCommand(q) {
+  if (q.includes("समय") || q.includes("time")) {
+    return "अभी समय है " +
+      new Date().toLocaleTimeString("hi-IN");
+  }
 
- if(q.includes('समय')||q.includes('time')){
-  answer='अभी समय है '+new Date().toLocaleTimeString('hi-IN');
- }
- else if(q.includes('तारीख')||q.includes('date')){
-  answer='आज की तारीख है '+new Date().toLocaleDateString('hi-IN');
- }
- else if(q.includes('youtube')){
-  answer='YouTube खोल रहा हूँ।';
-  window.open('https://www.youtube.com/','_blank');
- }
- else if(q.includes('instagram')){
-  answer='Instagram खोल रहा हूँ।';
-  window.open('https://www.instagram.com/','_blank');
- }
- else if(q.includes('google')){
-  answer='Google खोल रहा हूँ।';
-  window.open('https://www.google.com/','_blank');
- }
- else if(q.includes('नमस्ते')||q.includes('hello')||q.includes('हेलो')){
-  answer='नमस्ते! मैं Jarvis हूँ। आपकी क्या मदद करूँ?';
- }
- else if(q.includes('तुम कौन')||q.includes('who are you')){
-  answer='मैं Jarvis हूँ, आपका Personal Voice Assistant।';
- }
- else if(q.includes('धन्यवाद')||q.includes('thank')){
-  answer='आपका स्वागत है।';
- }
- else if(q.includes('बंद')||q.includes('stop')){
-  answer='ठीक है। Voice रोक दी गई है।';
-  stopVoice();
- }
- addMessage(answer,'bot');
- speak(answer);
+  if (q.includes("तारीख") || q.includes("date")) {
+    return "आज की तारीख है " +
+      new Date().toLocaleDateString("hi-IN");
+  }
+
+  if (q.includes("youtube")) {
+    window.open("https://www.youtube.com/", "_blank");
+    return "YouTube खोल रहा हूँ।";
+  }
+
+  if (q.includes("instagram")) {
+    window.open("https://www.instagram.com/", "_blank");
+    return "Instagram खोल रहा हूँ।";
+  }
+
+  if (q.includes("google")) {
+    window.open("https://www.google.com/", "_blank");
+    return "Google खोल रहा हूँ।";
+  }
+
+  return null;
 }
 
-function send(){
- const input=$('message');
- const text=input.value.trim();
- if(!text)return;
- input.value='';
- command(text);
+async function command(raw) {
+  const q = raw.trim();
+  if (!q) return;
+
+  addMessage(q, "user");
+
+  const local = localCommand(q);
+
+  if (local) {
+    addMessage(local, "bot");
+    speak(local);
+    return;
+  }
+
+  const loading = document.createElement("div");
+  loading.className = "msg bot";
+  loading.textContent = "Jarvis सोच रहा है... 🤖";
+  $("chat").appendChild(loading);
+
+  $("status").textContent = "● THINKING...";
+
+  try {
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        message: q,
+        history: history.slice(-8)
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || "AI request failed");
+    }
+
+    const answer = data.reply;
+
+    history.push(
+      { role: "user", content: q },
+      { role: "assistant", content: answer }
+    );
+
+    history = history.slice(-8);
+
+    loading.textContent = answer;
+    speak(answer);
+
+  } catch (error) {
+    loading.textContent =
+      "माफ कीजिए, AI से कनेक्शन नहीं हो पाया। कृपया दोबारा कोशिश करें।";
+
+    console.error("Jarvis AI error:", error);
+
+  } finally {
+    $("status").textContent = "● SYSTEM ONLINE";
+  }
 }
+
+async function send() {
+  const input = $("message");
+  const text = input.value.trim();
+
+  if (!text) return;
+
+  input.value = "";
+  await command(text);
+}
+
 </script>
 </body>
 </html>
